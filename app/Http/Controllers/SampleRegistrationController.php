@@ -1,0 +1,226 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Customer;
+use App\Models\Sample;
+use App\Models\SampleActivityLog;
+use App\Models\SampleRegistration;
+use App\Models\SampleType;
+use App\Models\TestType;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+/**
+ * Controller untuk transaksi penerimaan sampel dan cetak Bukti Penerimaan Sampel (PDF #10).
+ *
+ * Format penomoran mengikuti Buku Induk Registrasi Sampel BRMP Lahan Rawa:
+ * - No. Order (registration_number): {KODE}.{NO_URUT}/Lab/BRMP-RAWA/{BULAN}/{TAHUN}
+ *   Contoh: T.01/Lab/BRMP-RAWA/12/2026 (jika 1 order campuran >1 jenis sampel, pakai kode L).
+ * - No. Lab (sample_code): {NO_URUT}/{TAHUN}
+ *   Contoh: 001/2026, 002/2026, ... (otomatis reset ke 001 saat ganti tahun).
+ */
+class SampleRegistrationController extends Controller
+{
+    /**
+     * Menampilkan daftar registrasi penerimaan sampel beserta pencarian.
+     */
+    public function index(Request $request): View
+    {
+        $search = $request->string('search')->toString();
+
+        $query = SampleRegistration::with(['customer', 'receiver', 'samples']);
+
+        if ($search !== '') {
+            $query->where(function ($subQuery) use ($search) {
+                $subQuery->where('registration_number', 'like', "%{$search}%")
+                    ->orWhereHas('customer', function ($customerQuery) use ($search) {
+                        $customerQuery->where('name', 'like', "%{$search}%")
+                            ->orWhere('institution', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $registrations = $query->latest('received_at')->paginate(10)->withQueryString();
+
+        return view('registrations.index', compact('registrations', 'search'));
+    }
+
+    /**
+     * Menampilkan form input penerimaan sampel baru.
+     */
+    public function create(): View
+    {
+        $customers = Customer::orderBy('name')->get();
+        $sampleTypes = SampleType::where('is_active', true)->orderBy('name')->get();
+        $testTypes = TestType::where('is_active', true)->orderBy('name')->get();
+
+        return view('registrations.create', compact('customers', 'sampleTypes', 'testTypes'));
+    }
+
+    /**
+     * Menyimpan transaksi penerimaan sampel baru (mendukung banyak sampel & banyak parameter uji).
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        // Langkah 1: Validasi seluruh input form agar data yang masuk benar dan aman.
+        $validated = $request->validate([
+            'customer_mode' => ['required', 'in:existing,new'],
+            'customer_id' => ['required_if:customer_mode,existing', 'nullable', 'exists:customers,id'],
+            'new_customer_name' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:255'],
+            'new_customer_institution' => ['nullable', 'string', 'max:255'],
+            'new_customer_phone' => ['nullable', 'string', 'max:30'],
+            'new_customer_address' => ['nullable', 'string'],
+            'received_at' => ['required', 'date'],
+            'notes' => ['nullable', 'string'],
+            'samples' => ['required', 'array', 'min:1'],
+            'samples.*.sample_type_id' => ['required', 'exists:sample_types,id'],
+            'samples.*.sample_name' => ['required', 'string', 'max:255'],
+            'samples.*.quantity' => ['required', 'integer', 'min:1'],
+            'samples.*.unit' => ['required', 'string', 'max:30'],
+            'samples.*.test_types' => ['required', 'array', 'min:1'],
+            'samples.*.test_types.*' => ['exists:test_types,id'],
+        ], [
+            'samples.required' => 'Minimal harus ada 1 sampel yang didaftarkan.',
+            'samples.*.test_types.required' => 'Setiap sampel minimal harus memilih 1 jenis pengujian.',
+        ]);
+
+        // Langkah 2: Gunakan DB::transaction agar jika ada 1 gagal, semua perubahan dibatalkan otomatis.
+        $registration = DB::transaction(function () use ($validated, $request) {
+            // 2a. Tentukan ID pelanggan (ambil lama atau buat pelanggan baru).
+            $customerId = $validated['customer_id'] ?? null;
+
+            if ($validated['customer_mode'] === 'new') {
+                $customer = Customer::create([
+                    'name' => $validated['new_customer_name'],
+                    'institution' => $validated['new_customer_institution'] ?? null,
+                    'phone' => $validated['new_customer_phone'] ?? null,
+                    'address' => $validated['new_customer_address'] ?? null,
+                ]);
+                $customerId = $customer->id;
+            }
+
+            // Ambil bulan & tahun dari tanggal penerimaan.
+            $receivedDate = Carbon::parse($validated['received_at']);
+            $month = $receivedDate->format('m');
+            $year = $receivedDate->format('Y');
+
+            // 2b. Tentukan prefix kode jenis untuk No. Order.
+            //     Jika semua sampel sejenis -> pakai kode jenis tersebut (T, A, Tn, P, Pc, atau L).
+            //     Jika campuran (>1 jenis sampel) -> pakai kode L (Lainnya/Campuran).
+            $uniqueTypeIds = collect($validated['samples'])->pluck('sample_type_id')->unique();
+            $orderPrefix = 'L';
+            if ($uniqueTypeIds->count() === 1) {
+                $firstType = SampleType::find($uniqueTypeIds->first());
+                $orderPrefix = $firstType ? $firstType->code : 'L';
+            }
+
+            // 2c. Cari nomor urut No. Order tertinggi pada tahun yang sama (lintas jenis sampel).
+            $existingOrders = SampleRegistration::where('registration_number', 'like', "%/Lab/BRMP-RAWA/%/{$year}")
+                ->pluck('registration_number');
+
+            $maxOrderSeq = 0;
+            foreach ($existingOrders as $existingNumber) {
+                if (preg_match('/\.(\d+)\/Lab\/BRMP-RAWA\//', $existingNumber, $matches)) {
+                    $num = (int) $matches[1];
+                    if ($num > $maxOrderSeq) {
+                        $maxOrderSeq = $num;
+                    }
+                }
+            }
+
+            $nextOrderNumber = str_pad((string) ($maxOrderSeq + 1), 2, '0', STR_PAD_LEFT);
+            $regNumber = "{$orderPrefix}.{$nextOrderNumber}/Lab/BRMP-RAWA/{$month}/{$year}";
+
+            // 2d. Simpan header transaksi penerimaan.
+            $registration = SampleRegistration::create([
+                'registration_number' => $regNumber,
+                'customer_id' => $customerId,
+                'received_by' => $request->user()->id,
+                'received_at' => $validated['received_at'],
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            // 2e. Cari nomor urut No. Lab tertinggi pada tahun yang sama (format bertahun: 001/2026).
+            $existingSampleCodes = Sample::where('sample_code', 'like', "%/{$year}")
+                ->pluck('sample_code');
+
+            $maxSampleSeq = 0;
+            foreach ($existingSampleCodes as $existingCode) {
+                if (preg_match('/^(\d+)\/' . $year . '$/', $existingCode, $matches)) {
+                    $num = (int) $matches[1];
+                    if ($num > $maxSampleSeq) {
+                        $maxSampleSeq = $num;
+                    }
+                }
+            }
+            $sampleSeq = $maxSampleSeq + 1;
+
+            // 2f. Simpan setiap baris sampel, relasi parameter uji, dan log aktivitas loket.
+            foreach ($validated['samples'] as $item) {
+                $sampleCode = str_pad((string) $sampleSeq, 3, '0', STR_PAD_LEFT) . "/{$year}";
+                $sampleSeq++;
+
+                $sample = Sample::create([
+                    'registration_id' => $registration->id,
+                    'sample_type_id' => $item['sample_type_id'],
+                    'sample_code' => $sampleCode,
+                    'sample_name' => $item['sample_name'],
+                    'quantity' => $item['quantity'],
+                    'unit' => $item['unit'],
+                    'status' => 'menunggu_verifikasi',
+                ]);
+
+                // Simpan relasi many-to-many ke tabel sample_tests.
+                $sample->testTypes()->sync($item['test_types']);
+
+                // Catat aktivitas petugas penerima untuk Laporan #7 (Aktivitas Petugas).
+                SampleActivityLog::create([
+                    'sample_id' => $sample->id,
+                    'user_id' => $request->user()->id,
+                    'action' => 'diterima_loket',
+                    'action_at' => $validated['received_at'],
+                ]);
+            }
+
+            return $registration;
+        });
+
+        // Langkah 3: Arahkan ke halaman detail registrasi (siap cetak Bukti Penerimaan PDF #10).
+        return redirect()
+            ->route('registrations.show', $registration)
+            ->with('success', 'Registrasi sampel berhasil disimpan dengan No. Order ' . $registration->registration_number);
+    }
+
+    /**
+     * Menampilkan halaman detail 1 registrasi penerimaan beserta seluruh sampelnya.
+     */
+    public function show(SampleRegistration $registration): View
+    {
+        $registration->load(['customer', 'receiver', 'samples.sampleType', 'samples.testTypes', 'samples.verifier']);
+
+        return view('registrations.show', compact('registration'));
+    }
+
+    /**
+     * Mencetak dokumen Laporan #10: Bukti Penerimaan Sampel dalam format PDF.
+     */
+    public function receiptPdf(SampleRegistration $registration): Response
+    {
+        $registration->load(['customer', 'receiver', 'samples.sampleType', 'samples.testTypes']);
+
+        $pdf = Pdf::loadView('pdf.receipt', compact('registration'))
+            ->setPaper('a4', 'portrait');
+
+        // Ganti karakter "/" menjadi "-" agar aman sebagai nama file PDF saat diunduh.
+        $safeOrderNumber = str_replace('/', '-', $registration->registration_number);
+        $filename = 'Bukti-Penerimaan-' . $safeOrderNumber . '.pdf';
+
+        return $pdf->stream($filename);
+    }
+}
