@@ -197,4 +197,40 @@ class SimlabFlowTest extends TestCase
             ]))
             ->assertStatus(200);
     }
+
+    public function test_registration_validation_keeps_sample_input_and_uses_indonesian_message(): void
+    {
+        $petugas = User::where('email', 'petugas@brmp.test')->first();
+        $tanah = SampleType::where('code', 'T')->first();
+        $testIds = TestType::take(2)->pluck('id')->all();
+
+        $response = $this->actingAs($petugas)
+            ->from(route('registrations.create'))
+            ->post('/registrations', [
+                'customer_mode' => 'existing',
+                'customer_id' => '',
+                'received_at' => now()->format('Y-m-d\TH:i'),
+                'samples' => [
+                    [
+                        'sample_type_id' => $tanah->id,
+                        'sample_name' => 'Tanah Tidak Boleh Hilang',
+                        'quantity' => 3,
+                        'unit' => 'kantong',
+                        'test_types' => $testIds,
+                    ],
+                ],
+            ]);
+
+        $response->assertRedirect(route('registrations.create'));
+        $response->assertSessionHasErrors([
+            'customer_id' => 'Silakan pilih pelanggan terdaftar terlebih dahulu.',
+        ]);
+
+        // Pastikan halaman create kembali menampilkan isi sampel yang sudah diketik user.
+        $this->actingAs($petugas)
+            ->get(route('registrations.create'))
+            ->assertStatus(200)
+            ->assertSee('Tanah Tidak Boleh Hilang')
+            ->assertSee('Silakan pilih pelanggan terdaftar terlebih dahulu.');
+    }
 }

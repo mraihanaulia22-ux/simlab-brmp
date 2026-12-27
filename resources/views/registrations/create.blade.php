@@ -4,14 +4,38 @@
 @section('header', 'Registrasi Penerimaan Sampel')
 @section('subheader', 'Catat identitas pelanggan, detail sampel, dan parameter pengujian yang diminta.')
 
+@push('styles')
+<style>
+    /* Pastikan ikon centang ikut berubah hijau emerald saat parameter uji dicentang */
+    input.test-checkbox:checked + span svg {
+        color: #145a3a;
+    }
+</style>
+@endpush
+
 @section('content')
+@php
+    // Pertahankan pilihan mode pelanggan & seluruh baris sampel saat validasi gagal
+    $customerMode = old('customer_mode', 'existing');
+    $oldSamples = old('samples');
+    if (! is_array($oldSamples) || count($oldSamples) === 0) {
+        $oldSamples = [[
+            'sample_type_id' => $sampleTypes->first()?->id,
+            'sample_name' => '',
+            'quantity' => 1,
+            'unit' => 'kantong',
+            'test_types' => [],
+        ]];
+    }
+@endphp
+
 <form action="{{ route('registrations.store') }}" method="POST" class="space-y-5">
     @csrf
 
     <!-- Ringkasan Jumlah Sampel & Parameter Uji Secara Langsung -->
     <div class="bg-white rounded-2xl border border-slate-200/80 px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div class="flex items-center gap-4">
-            <span class="text-slate-500">Total Baris Sampel: <strong id="sampleCountBadge" class="text-[#145a3a] font-bold">1</strong></span>
+            <span class="text-slate-500">Total Baris Sampel: <strong id="sampleCountBadge" class="text-[#145a3a] font-bold">{{ count($oldSamples) }}</strong></span>
             <span class="text-slate-500">Parameter Uji Dipilih: <strong id="testCountBadge" class="text-[#145a3a] font-bold">0</strong></span>
         </div>
         <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-[#145a3a] font-medium">Status awal otomatis: Menunggu Verifikasi</span>
@@ -23,28 +47,28 @@
 
         <div class="inline-flex p-1 rounded-full bg-slate-100 text-xs font-medium">
             <label class="cursor-pointer">
-                <input type="radio" name="customer_mode" value="existing" checked onchange="toggleCustomerMode(this.value)" class="peer sr-only">
+                <input type="radio" name="customer_mode" value="existing" {{ $customerMode === 'existing' ? 'checked' : '' }} onchange="toggleCustomerMode(this.value)" class="peer sr-only">
                 <span class="block px-4 py-1.5 rounded-full peer-checked:bg-white peer-checked:text-[#145a3a] peer-checked:shadow-xs text-slate-600 transition">Pelanggan Terdaftar</span>
             </label>
             <label class="cursor-pointer">
-                <input type="radio" name="customer_mode" value="new" onchange="toggleCustomerMode(this.value)" class="peer sr-only">
+                <input type="radio" name="customer_mode" value="new" {{ $customerMode === 'new' ? 'checked' : '' }} onchange="toggleCustomerMode(this.value)" class="peer sr-only">
                 <span class="block px-4 py-1.5 rounded-full peer-checked:bg-white peer-checked:text-[#145a3a] peer-checked:shadow-xs text-slate-600 transition">Pelanggan Baru</span>
             </label>
         </div>
 
-        <div id="existingCustomerBox">
+        <div id="existingCustomerBox" class="{{ $customerMode === 'existing' ? '' : 'hidden' }}">
             <label class="block text-xs font-medium text-slate-700 mb-1.5">Pelanggan / Instansi *</label>
-            <select name="customer_id" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-[#145a3a] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-4 focus:ring-emerald-900/5 transition">
+            <select name="customer_id" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm">
                 <option value="">-- Pilih Pelanggan --</option>
                 @foreach($customers as $c)
-                    <option value="{{ $c->id }}" {{ old('customer_id') == $c->id ? 'selected' : '' }}>
+                    <option value="{{ $c->id }}" {{ (string) old('customer_id') === (string) $c->id ? 'selected' : '' }}>
                         {{ $c->name }} {{ $c->institution ? '(' . $c->institution . ')' : '' }}
                     </option>
                 @endforeach
             </select>
         </div>
 
-        <div id="newCustomerBox" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+        <div id="newCustomerBox" class="{{ $customerMode === 'new' ? '' : 'hidden' }} grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
             <div>
                 <label class="block text-xs font-medium text-slate-700 mb-1">Nama Pelanggan *</label>
                 <input type="text" name="new_customer_name" value="{{ old('new_customer_name') }}" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm">
@@ -79,56 +103,65 @@
     <div class="bg-white rounded-2xl border border-slate-200/80 p-6 space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 class="text-sm font-semibold text-slate-900">2. Detail Sampel & Parameter Pengujian</h2>
-            <button type="button" onclick="addSampleRow()" class="bg-emerald-50 text-[#145a3a] border border-emerald-200/80 hover:bg-emerald-100 px-3.5 py-1.5 rounded-full text-xs font-semibold transition">
+            <button type="button" onclick="addSampleRow()" class="bg-emerald-800 text-white border border-emerald-200/80 hover:bg-emerald-600 px-3.5 py-1.5 rounded-full text-xs font-semibold transition">
                 + Tambah Sampel
             </button>
         </div>
 
         <div id="samplesContainer" class="space-y-4">
-            <div class="sample-row p-4 rounded-2xl border border-slate-200/80 bg-slate-50/60 space-y-3">
-                <div class="flex justify-between items-center">
-                    <span class="text-xs font-bold text-slate-700 row-title">Sampel #1</span>
-                    <button type="button" onclick="removeSampleRow(this)" class="text-xs font-medium text-rose-600 hover:underline">Hapus</button>
-                </div>
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            @foreach(array_values($oldSamples) as $idx => $sampleItem)
+                @php
+                    $selectedTests = array_map('strval', $sampleItem['test_types'] ?? []);
+                @endphp
+                <div class="sample-row p-4 rounded-2xl border border-slate-200/80 bg-slate-50/60 space-y-3">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold text-slate-700 row-title">Sampel #{{ $idx + 1 }}</span>
+                        <button type="button" onclick="removeSampleRow(this)" class="text-xs font-medium text-rose-600 hover:underline">Hapus</button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                        <div class="sample-type-field">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Jenis Sampel *</label>
+                            <select name="samples[{{ $idx }}][sample_type_id]" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+                                @foreach($sampleTypes as $type)
+                                    <option value="{{ $type->id }}" {{ (string) ($sampleItem['sample_type_id'] ?? '') === (string) $type->id ? 'selected' : '' }}>
+                                        {{ $type->name }} ({{ $type->code }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Nama / Identitas Sampel *</label>
+                            <input type="text" name="samples[{{ $idx }}][sample_name]" value="{{ $sampleItem['sample_name'] ?? '' }}" required placeholder="Contoh: Tanah Gambut Blok A" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Jumlah *</label>
+                                <input type="number" name="samples[{{ $idx }}][quantity]" value="{{ $sampleItem['quantity'] ?? 1 }}" min="1" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Satuan *</label>
+                                <input type="text" name="samples[{{ $idx }}][unit]" value="{{ $sampleItem['unit'] ?? 'kantong' }}" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+                            </div>
+                        </div>
+                    </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Jenis Sampel *</label>
-                        <select name="samples[0][sample_type_id]" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
-                            @foreach($sampleTypes as $type)
-                                <option value="{{ $type->id }}">{{ $type->name }} ({{ $type->code }})</option>
+                        <label class="block text-xs font-medium text-slate-600 mb-2">Parameter / Jenis Pengujian *</label>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                            @foreach($testTypes as $test)
+                                <label class="cursor-pointer">
+                                    <input type="checkbox" name="samples[{{ $idx }}][test_types][]" value="{{ $test->id }}"
+                                           {{ in_array((string) $test->id, $selectedTests, true) ? 'checked' : '' }}
+                                           onchange="updateCounters()" class="peer sr-only test-checkbox">
+                                    <span class="flex items-center gap-2 text-xs bg-white px-3 py-2 rounded-xl border border-slate-200 text-slate-700 peer-checked:border-[#145a3a] peer-checked:bg-emerald-50/70 peer-checked:text-[#145a3a] peer-checked:font-semibold transition">
+                                        <svg class="w-3.5 h-3.5 text-slate-300 shrink-0 transition" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                        <span class="truncate">{{ $test->name }}</span>
+                                    </span>
+                                </label>
                             @endforeach
-                        </select>
-                    </div>
-                    <div class="md:col-span-2">
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Nama / Identitas Sampel *</label>
-                        <input type="text" name="samples[0][sample_name]" required placeholder="Contoh: Tanah Gambut Blok A" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Jumlah *</label>
-                            <input type="number" name="samples[0][quantity]" value="1" min="1" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Satuan *</label>
-                            <input type="text" name="samples[0][unit]" value="kantong" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
                         </div>
                     </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-2">Parameter / Jenis Pengujian *</label>
-                    <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
-                        @foreach($testTypes as $test)
-                            <label class="cursor-pointer">
-                                <input type="checkbox" name="samples[0][test_types][]" value="{{ $test->id }}" onchange="updateCounters()" class="peer sr-only test-checkbox">
-                                <span class="flex items-center gap-2 text-xs bg-white px-3 py-2 rounded-xl border border-slate-200 text-slate-700 peer-checked:border-[#145a3a] peer-checked:bg-emerald-50/70 peer-checked:text-[#145a3a] peer-checked:font-semibold transition">
-                                    <svg class="w-3.5 h-3.5 text-slate-300 peer-checked:text-[#145a3a] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                                    <span class="truncate">{{ $test->name }}</span>
-                                </span>
-                            </label>
-                        @endforeach
-                    </div>
-                </div>
-            </div>
+            @endforeach
         </div>
     </div>
 
@@ -141,7 +174,7 @@
 @push('scripts')
 <script>
 // Penghitung index unik untuk setiap baris sampel baru yang ditambahkan (samples[0], samples[1], dst).
-let rowIndex = 1;
+let rowIndex = {{ count($oldSamples) }};
 
 // Menampilkan pilihan pelanggan terdaftar ATAU form input pelanggan baru.
 function toggleCustomerMode(mode) {
@@ -166,6 +199,17 @@ function addSampleRow() {
     const firstRow = container.querySelector('.sample-row');
     const clone = firstRow.cloneNode(true);
 
+    // Lepas pembungkus custom-select hasil duplikasi agar bisa diinisialisasi ulang dengan bersih.
+    const typeField = clone.querySelector('.sample-type-field');
+    const clonedSelect = typeField.querySelector('select');
+    const clonedWrapper = typeField.querySelector('.custom-select-wrapper');
+    if (clonedSelect && clonedWrapper) {
+        delete clonedSelect.dataset.customReady;
+        clonedSelect.classList.remove('hidden');
+        clonedSelect.selectedIndex = 0;
+        clonedWrapper.replaceWith(clonedSelect);
+    }
+
     clone.querySelectorAll('input, select').forEach(el => {
         if (el.name) {
             el.name = el.name.replace(/samples\[\d+\]/, `samples[${rowIndex}]`);
@@ -180,6 +224,9 @@ function addSampleRow() {
     });
 
     container.appendChild(clone);
+    if (typeof initCustomSelects === 'function') {
+        initCustomSelects(clone);
+    }
     rowIndex++;
     updateCounters();
 }
@@ -194,6 +241,9 @@ function removeSampleRow(btn) {
     btn.closest('.sample-row').remove();
     updateCounters();
 }
+
+// Hitung ulang angka ringkasan saat halaman dimuat (misal setelah gagal validasi).
+document.addEventListener('DOMContentLoaded', updateCounters);
 </script>
 @endpush
 @endsection

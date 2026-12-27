@@ -86,7 +86,17 @@ class SampleRegistrationController extends Controller
             'samples.*.test_types' => ['required', 'array', 'min:1'],
             'samples.*.test_types.*' => ['exists:test_types,id'],
         ], [
+            'customer_id.required_if' => 'Silakan pilih pelanggan terdaftar terlebih dahulu.',
+            'customer_id.exists' => 'Pelanggan yang dipilih tidak ditemukan.',
+            'new_customer_name.required_if' => 'Nama pelanggan baru wajib diisi.',
+            'received_at.required' => 'Tanggal dan jam penerimaan wajib diisi.',
+            'received_at.date' => 'Format tanggal dan jam penerimaan tidak valid.',
             'samples.required' => 'Minimal harus ada 1 sampel yang didaftarkan.',
+            'samples.*.sample_type_id.required' => 'Jenis sampel wajib dipilih.',
+            'samples.*.sample_name.required' => 'Nama / identitas sampel wajib diisi.',
+            'samples.*.quantity.required' => 'Jumlah sampel wajib diisi.',
+            'samples.*.quantity.min' => 'Jumlah sampel minimal 1.',
+            'samples.*.unit.required' => 'Satuan sampel wajib diisi.',
             'samples.*.test_types.required' => 'Setiap sampel minimal harus memilih 1 jenis pengujian.',
         ]);
 

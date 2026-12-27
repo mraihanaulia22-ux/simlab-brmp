@@ -22,6 +22,18 @@
             font-weight: 600;
             box-shadow: 0 6px 14px -6px rgba(20, 90, 58, 0.55);
         }
+        /* Animasi halus untuk panel custom dropdown */
+        .custom-select-menu {
+            opacity: 0;
+            transform: translateY(-4px) scale(0.98);
+            pointer-events: none;
+            transition: opacity 150ms ease, transform 150ms ease;
+        }
+        .custom-select-menu.is-open {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
+        }
     </style>
     @stack('styles')
 </head>
@@ -254,6 +266,114 @@ if (toast) {
         setTimeout(() => toast.remove(), 300);
     }, 4500);
 }
+
+// Menutup semua panel custom dropdown yang sedang terbuka (kecuali yang diklik).
+function closeAllCustomSelects(exceptWrapper = null) {
+    document.querySelectorAll('.custom-select-wrapper').forEach(wrapper => {
+        if (wrapper === exceptWrapper) return;
+        wrapper.querySelector('.custom-select-menu').classList.remove('is-open');
+        wrapper.querySelector('.custom-select-arrow').classList.remove('rotate-180');
+        wrapper.querySelector('.custom-select-trigger').setAttribute('aria-expanded', 'false');
+    });
+}
+
+// Mengubah semua elemen <select> bawaan browser menjadi dropdown yang rounded & halus.
+// Elemen <select> asli tetap ada (disembunyikan) agar submit form Laravel berjalan normal.
+function initCustomSelects(scope = document) {
+    scope.querySelectorAll('select:not([data-custom-ready])').forEach(select => {
+        select.dataset.customReady = '1';
+        select.classList.add('hidden');
+
+        // Buat pembungkus utama
+        const wrapper = document.createElement('div');
+        wrapper.className = 'custom-select-wrapper relative w-full';
+        select.parentNode.insertBefore(wrapper, select);
+        wrapper.appendChild(select);
+
+        // Tombol utama dropdown (tetap putih bersih & teks gelap)
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.setAttribute('aria-haspopup', 'listbox');
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.className = 'custom-select-trigger w-full flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white hover:border-slate-300 focus:border-[#145a3a] focus:outline-none focus:ring-4 focus:ring-emerald-900/5 px-3.5 py-2 text-sm text-slate-800 text-left transition';
+
+        const labelSpan = document.createElement('span');
+        labelSpan.className = 'truncate';
+
+        const arrow = document.createElement('span');
+        arrow.className = 'custom-select-arrow shrink-0 text-slate-400 transition-transform duration-150';
+        arrow.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>';
+
+        trigger.appendChild(labelSpan);
+        trigger.appendChild(arrow);
+        wrapper.appendChild(trigger);
+
+        // Panel daftar opsi (rounded, shadow halus, & hanya opsi terpilih yang berwarna emerald)
+        const menu = document.createElement('div');
+        menu.setAttribute('role', 'listbox');
+        menu.className = 'custom-select-menu absolute left-0 right-0 mt-1.5 bg-white border border-slate-200/90 rounded-2xl shadow-lg p-1.5 z-40 max-h-60 overflow-y-auto min-w-[160px]';
+        wrapper.appendChild(menu);
+
+        const renderOptions = () => {
+            menu.innerHTML = '';
+            const selectedOption = select.options[select.selectedIndex];
+            labelSpan.textContent = selectedOption ? selectedOption.textContent.trim() : '-- Pilih --';
+
+            Array.from(select.options).forEach((opt, idx) => {
+                const isSelected = idx === select.selectedIndex;
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.setAttribute('role', 'option');
+                item.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+                item.className = isSelected
+                    ? 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm bg-emerald-50 text-[#145a3a] font-semibold text-left transition'
+                    : 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm text-slate-800 hover:bg-slate-100 text-left transition';
+
+                const text = document.createElement('span');
+                text.className = 'truncate';
+                text.textContent = opt.textContent.trim();
+                item.appendChild(text);
+
+                if (isSelected) {
+                    const check = document.createElement('span');
+                    check.className = 'shrink-0 text-[#145a3a]';
+                    check.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
+                    item.appendChild(check);
+                }
+
+                item.addEventListener('click', () => {
+                    select.selectedIndex = idx;
+                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                    renderOptions();
+                    closeAllCustomSelects();
+                });
+
+                menu.appendChild(item);
+            });
+        };
+
+        renderOptions();
+
+        // Buka / tutup panel saat tombol dropdown diklik
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = menu.classList.contains('is-open');
+            closeAllCustomSelects(wrapper);
+            menu.classList.toggle('is-open', !isOpen);
+            arrow.classList.toggle('rotate-180', !isOpen);
+            trigger.setAttribute('aria-expanded', !isOpen ? 'true' : 'false');
+        });
+    });
+}
+
+// Tutup dropdown saat klik di luar area atau menekan tombol Escape.
+document.addEventListener('click', () => closeAllCustomSelects());
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllCustomSelects();
+});
+
+// Jalankan otomatis saat halaman selesai dimuat.
+document.addEventListener('DOMContentLoaded', () => initCustomSelects());
 </script>
 @stack('scripts')
 </body>
