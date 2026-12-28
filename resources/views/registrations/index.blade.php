@@ -50,8 +50,8 @@
                     <td class="px-4 py-3 text-slate-700 text-xs font-medium whitespace-nowrap">
                         {{ $reg->total_price > 0 ? 'Rp ' . number_format($reg->total_price, 0, ',', '.') : '-' }}
                     </td>
-                    <td class="px-4 py-3">
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium border {{ $reg->paymentStatusBadgeClass() }}">
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        <span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-medium border {{ $reg->paymentStatusBadgeClass() }}">
                             {{ $reg->paymentStatusLabel() }}
                         </span>
                     </td>

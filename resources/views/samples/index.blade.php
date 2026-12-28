@@ -49,7 +49,7 @@
                 <th class="px-4 py-3 font-semibold">Jenis & Nama Sampel</th>
                 <th class="px-4 py-3 font-semibold">Status</th>
                 @if(in_array(auth()->user()->role, ['admin', 'analis']))
-                    <th class="px-4 py-3 font-semibold text-right">Aksi Cepat</th>
+                    <th class="px-4 py-3 font-semibold text-center whitespace-nowrap">Aksi Cepat</th>
                 @endif
             </tr>
         </thead>
@@ -71,13 +71,13 @@
                             <div class="text-[11px] text-[#145a3a] font-medium mt-0.5">Kode Plg: {{ $sample->customer_sample_code }}</div>
                         @endif
                     </td>
-                    <td class="px-4 py-3">
-                        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium border {{ $sample->statusBadgeClass() }}">
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        <span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium border {{ $sample->statusBadgeClass() }}">
                             {{ $sample->statusLabel() }}
                         </span>
                     </td>
                     @if(in_array(auth()->user()->role, ['admin', 'analis']))
-                        <td class="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                        <td class="px-4 py-3 text-center whitespace-nowrap">
                             @include('samples._status_actions', ['sample' => $sample])
                         </td>
                     @endif

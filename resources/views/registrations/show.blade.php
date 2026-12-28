@@ -50,7 +50,7 @@
                 <th class="px-4 py-3 text-right">Biaya</th>
                 <th class="px-4 py-3">Status</th>
                 @if(in_array(auth()->user()->role, ['admin', 'analis']))
-                    <th class="px-4 py-3 text-right">Ubah Status</th>
+                    <th class="px-4 py-3 text-center whitespace-nowrap">Ubah Status</th>
                 @endif
             </tr>
         </thead>
@@ -72,13 +72,13 @@
                     <td class="px-4 py-3 text-right text-xs font-medium text-slate-700 whitespace-nowrap">
                         {{ $sample->price !== null ? 'Rp ' . number_format($sample->price, 0, ',', '.') : '-' }}
                     </td>
-                    <td class="px-4 py-3">
-                        <span class="px-2.5 py-0.5 rounded-full text-xs border {{ $sample->statusBadgeClass() }}">
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        <span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs border {{ $sample->statusBadgeClass() }}">
                             {{ $sample->statusLabel() }}
                         </span>
                     </td>
                     @if(in_array(auth()->user()->role, ['admin', 'analis']))
-                        <td class="px-4 py-3 text-right space-x-1">
+                        <td class="px-4 py-3 text-center whitespace-nowrap">
                             @include('samples._status_actions', ['sample' => $sample])
                         </td>
                     @endif
@@ -99,7 +99,7 @@
             <h2 class="text-sm font-semibold text-slate-900">Ringkasan Pembayaran</h2>
             <p class="text-xs text-slate-500">Biaya manual per sampel yang dijumlahkan otomatis per registrasi.</p>
         </div>
-        <span class="px-3 py-1 rounded-full text-xs font-semibold border {{ $registration->paymentStatusBadgeClass() }}">
+        <span class="inline-flex items-center whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold border {{ $registration->paymentStatusBadgeClass() }}">
             {{ $registration->paymentStatusLabel() }}
         </span>
     </div>

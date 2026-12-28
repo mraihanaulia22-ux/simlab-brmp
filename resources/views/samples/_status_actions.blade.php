@@ -1,3 +1,4 @@
+<div class="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
 @if($sample->status === 'menunggu_verifikasi')
     <form action="{{ route('samples.update-status', $sample) }}" method="POST" class="inline">
         @csrf @method('PATCH')
@@ -34,5 +35,6 @@
         </button>
     </form>
 @else
-    <span class="text-xs text-slate-400">-</span>
+    <span class="text-xs text-slate-400">—</span>
 @endif
+</div>

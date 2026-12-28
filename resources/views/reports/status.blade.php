@@ -43,7 +43,7 @@
                     <td class="px-4 py-2.5">[{{ $s->sampleType->name }}] {{ $s->sample_name }}</td>
                     <td class="px-4 py-2.5">{{ $s->registration->customer->name }}</td>
                     <td class="px-4 py-2.5">
-                        <span class="px-2.5 py-0.5 rounded-full text-xs border {{ $s->statusBadgeClass() }}">{{ $s->statusLabel() }}</span>
+                        <span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs border {{ $s->statusBadgeClass() }}">{{ $s->statusLabel() }}</span>
                     </td>
                 </tr>
             @empty
