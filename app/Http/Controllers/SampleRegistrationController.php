@@ -68,6 +68,18 @@ class SampleRegistrationController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        // Bersihkan titik pemisah ribuan pada input biaya (misal: "100.000" -> "100000") sebelum validasi.
+        if (is_array($request->input('samples'))) {
+            $cleanedSamples = collect($request->input('samples'))->map(function ($item) {
+                if (isset($item['price']) && $item['price'] !== null && $item['price'] !== '') {
+                    $digits = preg_replace('/\D/', '', (string) $item['price']);
+                    $item['price'] = $digits === '' ? null : $digits;
+                }
+                return $item;
+            })->all();
+            $request->merge(['samples' => $cleanedSamples]);
+        }
+
         // Langkah 1: Validasi seluruh input form agar data yang masuk benar dan aman.
         $validated = $request->validate([
             'customer_mode' => ['required', 'in:existing,new'],
@@ -80,9 +92,11 @@ class SampleRegistrationController extends Controller
             'notes' => ['nullable', 'string'],
             'samples' => ['required', 'array', 'min:1'],
             'samples.*.sample_type_id' => ['required', 'exists:sample_types,id'],
+            'samples.*.customer_sample_code' => ['nullable', 'string', 'max:100'],
             'samples.*.sample_name' => ['required', 'string', 'max:255'],
             'samples.*.quantity' => ['required', 'integer', 'min:1'],
             'samples.*.unit' => ['required', 'string', 'max:30'],
+            'samples.*.price' => ['nullable', 'integer', 'min:0'],
             'samples.*.test_types' => ['required', 'array', 'min:1'],
             'samples.*.test_types.*' => ['exists:test_types,id'],
         ], [
@@ -97,6 +111,8 @@ class SampleRegistrationController extends Controller
             'samples.*.quantity.required' => 'Jumlah sampel wajib diisi.',
             'samples.*.quantity.min' => 'Jumlah sampel minimal 1.',
             'samples.*.unit.required' => 'Satuan sampel wajib diisi.',
+            'samples.*.price.integer' => 'Biaya sampel harus berupa angka bulat (tanpa titik/koma).',
+            'samples.*.price.min' => 'Biaya sampel tidak boleh bernilai negatif.',
             'samples.*.test_types.required' => 'Setiap sampel minimal harus memilih 1 jenis pengujian.',
         ]);
 
@@ -147,13 +163,18 @@ class SampleRegistrationController extends Controller
             $nextOrderNumber = str_pad((string) ($maxOrderSeq + 1), 2, '0', STR_PAD_LEFT);
             $regNumber = "{$orderPrefix}.{$nextOrderNumber}/Lab/BRMP-RAWA/{$month}/{$year}";
 
-            // 2d. Simpan header transaksi penerimaan.
+            // 2d. Hitung total biaya dari seluruh baris sampel dan simpan header transaksi penerimaan.
+            $totalPrice = collect($validated['samples'])->sum(fn ($item) => (int) ($item['price'] ?? 0));
+
             $registration = SampleRegistration::create([
                 'registration_number' => $regNumber,
                 'customer_id' => $customerId,
                 'received_by' => $request->user()->id,
                 'received_at' => $validated['received_at'],
                 'notes' => $validated['notes'] ?? null,
+                'total_price' => $totalPrice,
+                'payment_status' => 'belum_bayar',
+                'paid_amount' => 0,
             ]);
 
             // 2e. Cari nomor urut No. Lab tertinggi pada tahun yang sama (format bertahun: 001/2026).
@@ -180,9 +201,11 @@ class SampleRegistrationController extends Controller
                     'registration_id' => $registration->id,
                     'sample_type_id' => $item['sample_type_id'],
                     'sample_code' => $sampleCode,
+                    'customer_sample_code' => $item['customer_sample_code'] ?? null,
                     'sample_name' => $item['sample_name'],
                     'quantity' => $item['quantity'],
                     'unit' => $item['unit'],
+                    'price' => isset($item['price']) && $item['price'] !== '' ? (int) $item['price'] : null,
                     'status' => 'menunggu_verifikasi',
                 ]);
 
@@ -215,6 +238,49 @@ class SampleRegistrationController extends Controller
         $registration->load(['customer', 'receiver', 'samples.sampleType', 'samples.testTypes', 'samples.verifier']);
 
         return view('registrations.show', compact('registration'));
+    }
+
+    /**
+     * Memperbarui status & nominal pembayaran manual pada 1 registrasi penerimaan.
+     */
+    public function updatePayment(Request $request, SampleRegistration $registration): RedirectResponse
+    {
+        // Bersihkan titik pemisah ribuan pada input nominal dibayar sebelum validasi.
+        if ($request->filled('paid_amount')) {
+            $digits = preg_replace('/\D/', '', (string) $request->input('paid_amount'));
+            $request->merge(['paid_amount' => $digits === '' ? 0 : $digits]);
+        }
+
+        $validated = $request->validate([
+            'payment_status' => ['required', 'in:belum_bayar,dp,lunas'],
+            'paid_amount' => ['nullable', 'integer', 'min:0'],
+            'paid_at' => ['nullable', 'date'],
+            'payment_notes' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'payment_status.required' => 'Status pembayaran wajib dipilih.',
+            'payment_status.in' => 'Status pembayaran tidak valid.',
+            'paid_amount.integer' => 'Nominal dibayar harus berupa angka bulat.',
+            'paid_amount.min' => 'Nominal dibayar tidak boleh negatif.',
+            'paid_at.date' => 'Format tanggal pembayaran tidak valid.',
+        ]);
+
+        $paidAmount = (int) ($validated['paid_amount'] ?? 0);
+        if ($validated['payment_status'] === 'belum_bayar') {
+            $paidAmount = 0;
+        } elseif ($validated['payment_status'] === 'lunas' && $paidAmount === 0 && $registration->total_price > 0) {
+            $paidAmount = $registration->total_price;
+        }
+
+        $registration->update([
+            'payment_status' => $validated['payment_status'],
+            'paid_amount' => $paidAmount,
+            'paid_at' => $validated['payment_status'] === 'belum_bayar'
+                ? null
+                : ($validated['paid_at'] ?? now()),
+            'payment_notes' => $validated['payment_notes'] ?? null,
+        ]);
+
+        return back()->with('success', 'Status pembayaran berhasil diperbarui.');
     }
 
     /**

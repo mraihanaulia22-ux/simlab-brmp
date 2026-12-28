@@ -31,6 +31,8 @@
                 <th class="px-4 py-3 font-semibold">Tgl Penerimaan</th>
                 <th class="px-4 py-3 font-semibold">Pelanggan / Instansi</th>
                 <th class="px-4 py-3 font-semibold">Jumlah Sampel</th>
+                <th class="px-4 py-3 font-semibold">Total Biaya</th>
+                <th class="px-4 py-3 font-semibold">Pembayaran</th>
                 <th class="px-4 py-3 font-semibold">Petugas Penerima</th>
                 <th class="px-4 py-3 font-semibold text-right">Aksi</th>
             </tr>
@@ -45,6 +47,14 @@
                         <div class="text-xs text-slate-400">{{ $reg->customer->institution ?? '-' }}</div>
                     </td>
                     <td class="px-4 py-3 text-slate-700">{{ $reg->samples->count() }} sampel</td>
+                    <td class="px-4 py-3 text-slate-700 text-xs font-medium whitespace-nowrap">
+                        {{ $reg->total_price > 0 ? 'Rp ' . number_format($reg->total_price, 0, ',', '.') : '-' }}
+                    </td>
+                    <td class="px-4 py-3">
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium border {{ $reg->paymentStatusBadgeClass() }}">
+                            {{ $reg->paymentStatusLabel() }}
+                        </span>
+                    </td>
                     <td class="px-4 py-3 text-slate-600">{{ $reg->receiver->name }}</td>
                     <td class="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
                         <a href="{{ route('registrations.show', $reg) }}"
@@ -59,7 +69,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="px-4 py-10 text-center text-xs text-slate-400">Belum ada data registrasi sampel.</td></tr>
+                <tr><td colspan="8" class="px-4 py-10 text-center text-xs text-slate-400">Belum ada data registrasi sampel.</td></tr>
             @endforelse
         </tbody>
     </table>

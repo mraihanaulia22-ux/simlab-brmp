@@ -49,6 +49,9 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:admin,petugas_penerima')
         ->name('registrations.store');
     Route::get('/registrations/{registration}', [SampleRegistrationController::class, 'show'])->name('registrations.show');
+    Route::patch('/registrations/{registration}/payment', [SampleRegistrationController::class, 'updatePayment'])
+        ->middleware('role:admin,petugas_penerima')
+        ->name('registrations.update-payment');
     Route::get('/registrations/{registration}/receipt', [SampleRegistrationController::class, 'receiptPdf'])->name('registrations.receipt');
 
     // Daftar Sampel, Verifikasi & Update Status Pengujian (hanya admin & analis yang boleh mengubah status).

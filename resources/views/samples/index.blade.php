@@ -67,6 +67,9 @@
                         <span class="text-xs text-slate-400">[{{ $sample->sampleType->name }}]</span>
                         <span class="font-medium text-slate-800">{{ $sample->sample_name }}</span>
                         <span class="text-xs text-slate-400">({{ $sample->quantity }} {{ $sample->unit }})</span>
+                        @if($sample->customer_sample_code)
+                            <div class="text-[11px] text-[#145a3a] font-medium mt-0.5">Kode Plg: {{ $sample->customer_sample_code }}</div>
+                        @endif
                     </td>
                     <td class="px-4 py-3">
                         <span class="px-2.5 py-0.5 rounded-full text-xs font-medium border {{ $sample->statusBadgeClass() }}">

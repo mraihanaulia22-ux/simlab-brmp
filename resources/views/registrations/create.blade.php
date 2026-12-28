@@ -6,9 +6,9 @@
 
 @push('styles')
 <style>
-    /* Pastikan ikon centang ikut berubah hijau emerald saat parameter uji dicentang */
+    /* Pastikan ikon centang ikut berubah putih saat parameter uji dicentang */
     input.test-checkbox:checked + span svg {
-        color: #145a3a;
+        color: #ffffff;
     }
 </style>
 @endpush
@@ -21,9 +21,11 @@
     if (! is_array($oldSamples) || count($oldSamples) === 0) {
         $oldSamples = [[
             'sample_type_id' => $sampleTypes->first()?->id,
+            'customer_sample_code' => '',
             'sample_name' => '',
             'quantity' => 1,
             'unit' => 'kantong',
+            'price' => '',
             'test_types' => [],
         ]];
     }
@@ -34,9 +36,10 @@
 
     <!-- Ringkasan Jumlah Sampel & Parameter Uji Secara Langsung -->
     <div class="bg-white rounded-2xl border border-slate-200/80 px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div class="flex items-center gap-4">
+        <div class="flex flex-wrap items-center gap-4">
             <span class="text-slate-500">Total Baris Sampel: <strong id="sampleCountBadge" class="text-[#145a3a] font-bold">{{ count($oldSamples) }}</strong></span>
             <span class="text-slate-500">Parameter Uji Dipilih: <strong id="testCountBadge" class="text-[#145a3a] font-bold">0</strong></span>
+            <span class="text-slate-500">Estimasi Total Biaya: <strong id="totalPriceBadge" class="text-[#145a3a] font-bold">Rp 0</strong></span>
         </div>
         <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-[#145a3a] font-medium">Status awal otomatis: Menunggu Verifikasi</span>
     </div>
@@ -45,14 +48,14 @@
     <div class="bg-white rounded-2xl border border-slate-200/80 p-6 space-y-4">
         <h2 class="text-sm font-semibold text-slate-900 border-b border-slate-100 pb-3">1. Identitas Pelanggan & Penerimaan</h2>
 
-        <div class="inline-flex p-1 rounded-full bg-slate-100 text-xs font-medium">
+        <div class="inline-flex p-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-semibold">
             <label class="cursor-pointer">
                 <input type="radio" name="customer_mode" value="existing" {{ $customerMode === 'existing' ? 'checked' : '' }} onchange="toggleCustomerMode(this.value)" class="peer sr-only">
-                <span class="block px-4 py-1.5 rounded-full peer-checked:bg-white peer-checked:text-[#145a3a] peer-checked:shadow-xs text-slate-600 transition">Pelanggan Terdaftar</span>
+                <span class="block px-4 py-1.5 rounded-full peer-checked:bg-emerald-800 peer-checked:text-white peer-checked:shadow-sm text-slate-600 hover:text-slate-900 transition">Pelanggan Terdaftar</span>
             </label>
             <label class="cursor-pointer">
                 <input type="radio" name="customer_mode" value="new" {{ $customerMode === 'new' ? 'checked' : '' }} onchange="toggleCustomerMode(this.value)" class="peer sr-only">
-                <span class="block px-4 py-1.5 rounded-full peer-checked:bg-white peer-checked:text-[#145a3a] peer-checked:shadow-xs text-slate-600 transition">Pelanggan Baru</span>
+                <span class="block px-4 py-1.5 rounded-full peer-checked:bg-emerald-800 peer-checked:text-white peer-checked:shadow-sm text-slate-600 hover:text-slate-900 transition">Pelanggan Baru</span>
             </label>
         </div>
 
@@ -118,7 +121,7 @@
                         <span class="text-xs font-bold text-slate-700 row-title">Sampel #{{ $idx + 1 }}</span>
                         <button type="button" onclick="removeSampleRow(this)" class="text-xs font-medium text-rose-600 hover:underline">Hapus</button>
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                    <div class="grid grid-cols-1 md:grid-cols-6 gap-3">
                         <div class="sample-type-field">
                             <label class="block text-xs font-medium text-slate-600 mb-1">Jenis Sampel *</label>
                             <select name="samples[{{ $idx }}][sample_type_id]" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
@@ -128,6 +131,10 @@
                                     </option>
                                 @endforeach
                             </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Kode Pelanggan</label>
+                            <input type="text" name="samples[{{ $idx }}][customer_sample_code]" value="{{ $sampleItem['customer_sample_code'] ?? '' }}" placeholder="Misal: PLG-01" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
                         </div>
                         <div class="md:col-span-2">
                             <label class="block text-xs font-medium text-slate-600 mb-1">Nama / Identitas Sampel *</label>
@@ -143,6 +150,10 @@
                                 <input type="text" name="samples[{{ $idx }}][unit]" value="{{ $sampleItem['unit'] ?? 'kantong' }}" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
                             </div>
                         </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Biaya (Rp)</label>
+                            <input type="text" inputmode="numeric" name="samples[{{ $idx }}][price]" value="{{ isset($sampleItem['price']) && $sampleItem['price'] !== '' ? number_format((int) preg_replace('/\D/', '', (string) $sampleItem['price']), 0, ',', '.') : '' }}" placeholder="100.000" oninput="formatRupiahInput(this); updateCounters()" class="sample-price-input w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+                        </div>
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-600 mb-2">Parameter / Jenis Pengujian *</label>
@@ -152,7 +163,7 @@
                                     <input type="checkbox" name="samples[{{ $idx }}][test_types][]" value="{{ $test->id }}"
                                            {{ in_array((string) $test->id, $selectedTests, true) ? 'checked' : '' }}
                                            onchange="updateCounters()" class="peer sr-only test-checkbox">
-                                    <span class="flex items-center gap-2 text-xs bg-white px-3 py-2 rounded-xl border border-slate-200 text-slate-700 peer-checked:border-[#145a3a] peer-checked:bg-emerald-50/70 peer-checked:text-[#145a3a] peer-checked:font-semibold transition">
+                                    <span class="flex items-center gap-2 text-xs bg-white px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:border-emerald-700/60 peer-checked:border-emerald-800 peer-checked:bg-emerald-800 peer-checked:text-white peer-checked:font-semibold peer-checked:shadow-sm transition">
                                         <svg class="w-3.5 h-3.5 text-slate-300 shrink-0 transition" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                                         <span class="truncate">{{ $test->name }}</span>
                                     </span>
@@ -182,7 +193,13 @@ function toggleCustomerMode(mode) {
     document.getElementById('newCustomerBox').classList.toggle('hidden', mode !== 'new');
 }
 
-// Memperbarui angka ringkasan (jumlah baris sampel & jumlah parameter uji yang dicentang).
+// Format angka ke format Rupiah bertitik (contoh: 100000 -> 100.000).
+function formatRupiahInput(el) {
+    const digits = (el.value || '').replace(/\D/g, '');
+    el.value = digits ? parseInt(digits, 10).toLocaleString('id-ID') : '';
+}
+
+// Memperbarui angka ringkasan (jumlah baris sampel, parameter uji, & estimasi total biaya).
 function updateCounters() {
     const rows = document.querySelectorAll('.sample-row');
     document.getElementById('sampleCountBadge').textContent = rows.length;
@@ -191,6 +208,16 @@ function updateCounters() {
     });
     const checkedTests = document.querySelectorAll('.test-checkbox:checked').length;
     document.getElementById('testCountBadge').textContent = checkedTests;
+
+    let totalPrice = 0;
+    document.querySelectorAll('.sample-price-input').forEach(input => {
+        const digits = (input.value || '').replace(/\D/g, '');
+        const val = parseInt(digits, 10);
+        if (!isNaN(val) && val > 0) {
+            totalPrice += val;
+        }
+    });
+    document.getElementById('totalPriceBadge').textContent = 'Rp ' + totalPrice.toLocaleString('id-ID');
 }
 
 // Menduplikasi baris sampel pertama agar petugas bisa menginput banyak sampel dalam 1 registrasi.
@@ -216,7 +243,7 @@ function addSampleRow() {
         }
         if (el.type === 'checkbox') {
             el.checked = false;
-        } else if (el.type === 'text' && el.name.includes('[sample_name]')) {
+        } else if (el.type === 'text' && (el.name.includes('[sample_name]') || el.name.includes('[customer_sample_code]') || el.name.includes('[price]'))) {
             el.value = '';
         } else if (el.type === 'number') {
             el.value = 1;

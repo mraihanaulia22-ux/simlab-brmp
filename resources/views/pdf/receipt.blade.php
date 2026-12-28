@@ -64,12 +64,14 @@
     <table class="items">
         <thead>
             <tr>
-                <th width="25">No</th>
-                <th width="80">No. Lab</th>
-                <th width="70">Jenis</th>
+                <th width="22">No</th>
+                <th width="65">No. Lab</th>
+                <th width="70">Kode Plg</th>
+                <th width="60">Jenis</th>
                 <th>Identitas / Nama Sampel</th>
-                <th width="65">Jumlah</th>
+                <th width="55">Jumlah</th>
                 <th>Parameter Uji yang Diminta</th>
+                <th width="70" style="text-align:right;">Biaya</th>
             </tr>
         </thead>
         <tbody>
@@ -77,13 +79,25 @@
                 <tr>
                     <td>{{ $i + 1 }}</td>
                     <td>{{ $sample->sample_code }}</td>
+                    <td>{{ $sample->customer_sample_code ?: '-' }}</td>
                     <td>{{ $sample->sampleType->name }}</td>
                     <td>{{ $sample->sample_name }}</td>
                     <td>{{ $sample->quantity }} {{ $sample->unit }}</td>
                     <td>{{ $sample->testTypes->pluck('name')->implode(', ') }}</td>
+                    <td style="text-align:right;">{{ $sample->price !== null ? 'Rp ' . number_format($sample->price, 0, ',', '.') : '-' }}</td>
                 </tr>
             @endforeach
         </tbody>
+        <tfoot>
+            <tr>
+                <th colspan="7" style="text-align:right;">Total Biaya</th>
+                <th style="text-align:right;">Rp {{ number_format($registration->total_price, 0, ',', '.') }}</th>
+            </tr>
+            <tr>
+                <td colspan="7" style="text-align:right; font-size:10px;">Status Pembayaran</td>
+                <td style="text-align:right; font-size:10px;"><strong>{{ $registration->paymentStatusLabel() }}</strong></td>
+            </tr>
+        </tfoot>
     </table>
 
     @if($registration->notes)

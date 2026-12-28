@@ -15,20 +15,48 @@ class SampleRegistration extends Model
 {
     use HasFactory;
 
+    public const PAYMENT_STATUSES = [
+        'belum_bayar' => 'Belum Bayar',
+        'dp' => 'DP / Sebagian',
+        'lunas' => 'Lunas',
+    ];
+
     protected $fillable = [
         'registration_number',
         'customer_id',
         'received_by',
         'received_at',
         'notes',
+        'total_price',
+        'payment_status',
+        'paid_amount',
+        'paid_at',
+        'payment_notes',
     ];
 
-    // Ubah kolom tanggal terima menjadi objek Carbon agar mudah diformat (contoh: ->format('d/m/Y')).
+    // Ubah kolom tanggal menjadi objek Carbon dan nominal menjadi integer.
     protected function casts(): array
     {
         return [
             'received_at' => 'datetime',
+            'paid_at' => 'datetime',
+            'total_price' => 'integer',
+            'paid_amount' => 'integer',
         ];
+    }
+
+    public function paymentStatusLabel(): string
+    {
+        return self::PAYMENT_STATUSES[$this->payment_status] ?? $this->payment_status;
+    }
+
+    public function paymentStatusBadgeClass(): string
+    {
+        return match ($this->payment_status) {
+            'lunas' => 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+            'dp' => 'bg-amber-50 text-amber-700 border-amber-200/80',
+            default => 'bg-rose-50 text-rose-700 border-rose-200/80',
+        };
     }
 
     // Relasi: 1 registrasi dimiliki oleh 1 pelanggan.

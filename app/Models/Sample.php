@@ -28,12 +28,21 @@ class Sample extends Model
         'registration_id',
         'sample_type_id',
         'sample_code',
+        'customer_sample_code',
         'sample_name',
         'quantity',
         'unit',
+        'price',
         'status',
         'verified_by',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'price' => 'integer',
+        ];
+    }
 
     // Mengubah kode status (misal: menunggu_verifikasi) menjadi teks rapi (Menunggu Verifikasi).
     public function statusLabel(): string

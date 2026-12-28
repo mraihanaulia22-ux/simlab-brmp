@@ -42,10 +42,12 @@
         <thead class="bg-slate-50 text-xs text-slate-600 border-b border-slate-200">
             <tr>
                 <th class="px-4 py-3">No. Lab</th>
+                <th class="px-4 py-3">Kode Pelanggan</th>
                 <th class="px-4 py-3">Jenis</th>
                 <th class="px-4 py-3">Identitas Sampel</th>
                 <th class="px-4 py-3">Jumlah</th>
                 <th class="px-4 py-3">Pengujian Diminta</th>
+                <th class="px-4 py-3 text-right">Biaya</th>
                 <th class="px-4 py-3">Status</th>
                 @if(in_array(auth()->user()->role, ['admin', 'analis']))
                     <th class="px-4 py-3 text-right">Ubah Status</th>
@@ -56,6 +58,7 @@
             @foreach($registration->samples as $sample)
                 <tr>
                     <td class="px-4 py-3 font-mono text-xs font-semibold">{{ $sample->sample_code }}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600">{{ $sample->customer_sample_code ?: '-' }}</td>
                     <td class="px-4 py-3">{{ $sample->sampleType->name }}</td>
                     <td class="px-4 py-3 font-medium">{{ $sample->sample_name }}</td>
                     <td class="px-4 py-3">{{ $sample->quantity }} {{ $sample->unit }}</td>
@@ -65,6 +68,9 @@
                                 <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs">{{ $test->name }}</span>
                             @endforeach
                         </div>
+                    </td>
+                    <td class="px-4 py-3 text-right text-xs font-medium text-slate-700 whitespace-nowrap">
+                        {{ $sample->price !== null ? 'Rp ' . number_format($sample->price, 0, ',', '.') : '-' }}
                     </td>
                     <td class="px-4 py-3">
                         <span class="px-2.5 py-0.5 rounded-full text-xs border {{ $sample->statusBadgeClass() }}">
@@ -80,5 +86,78 @@
             @endforeach
         </tbody>
     </table>
+</div>
+
+@php
+    $remainingAmount = max(0, $registration->total_price - $registration->paid_amount);
+@endphp
+
+<!-- Ringkasan & Update Pembayaran Manual -->
+<div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+            <h2 class="text-sm font-semibold text-slate-900">Ringkasan Pembayaran</h2>
+            <p class="text-xs text-slate-500">Biaya manual per sampel yang dijumlahkan otomatis per registrasi.</p>
+        </div>
+        <span class="px-3 py-1 rounded-full text-xs font-semibold border {{ $registration->paymentStatusBadgeClass() }}">
+            {{ $registration->paymentStatusLabel() }}
+        </span>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div class="text-xs text-slate-500">Total Biaya</div>
+            <div class="text-lg font-bold text-slate-900">Rp {{ number_format($registration->total_price, 0, ',', '.') }}</div>
+        </div>
+        <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
+            <div class="text-xs text-emerald-700">Sudah Dibayar</div>
+            <div class="text-lg font-bold text-emerald-800">Rp {{ number_format($registration->paid_amount, 0, ',', '.') }}</div>
+            @if($registration->paid_at)
+                <div class="text-[11px] text-emerald-700/80 mt-0.5">{{ $registration->paid_at->format('d/m/Y H:i') }}</div>
+            @endif
+        </div>
+        <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/70">
+            <div class="text-xs text-amber-700">Sisa Pembayaran</div>
+            <div class="text-lg font-bold text-amber-800">Rp {{ number_format($remainingAmount, 0, ',', '.') }}</div>
+        </div>
+    </div>
+
+    @if($registration->payment_notes)
+        <div class="text-xs text-slate-600 bg-slate-50 rounded-lg px-3.5 py-2 border border-slate-200/70">
+            <span class="font-semibold text-slate-700">Catatan Pembayaran:</span> {{ $registration->payment_notes }}
+        </div>
+    @endif
+
+    @if(in_array(auth()->user()->role, ['admin', 'petugas_penerima']))
+        <form action="{{ route('registrations.update-payment', $registration) }}" method="POST" class="pt-3 border-t border-slate-100 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            @csrf
+            @method('PATCH')
+            <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Status Pembayaran *</label>
+                <select name="payment_status" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+                    @foreach(\App\Models\SampleRegistration::PAYMENT_STATUSES as $key => $label)
+                        <option value="{{ $key }}" {{ $registration->payment_status === $key ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Nominal Dibayar (Rp)</label>
+                <input type="text" inputmode="numeric" name="paid_amount" value="{{ old('paid_amount', $registration->paid_amount) ? number_format((int) preg_replace('/\D/', '', (string) old('paid_amount', $registration->paid_amount)), 0, ',', '.') : '' }}" placeholder="Contoh: 100.000" oninput="const d = this.value.replace(/\D/g, ''); this.value = d ? parseInt(d, 10).toLocaleString('id-ID') : '';" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Tanggal Bayar</label>
+                <input type="datetime-local" name="paid_at" value="{{ old('paid_at', $registration->paid_at ? $registration->paid_at->format('Y-m-d\TH:i') : now()->format('Y-m-d\TH:i')) }}" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+            </div>
+            <div>
+                <button type="submit" class="w-full bg-[#145a3a] hover:bg-[#0f462d] text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+                    Simpan Pembayaran
+                </button>
+            </div>
+            <div class="md:col-span-4">
+                <label class="block text-xs font-medium text-slate-700 mb-1">Catatan Pembayaran (Opsional)</label>
+                <input type="text" name="payment_notes" value="{{ old('payment_notes', $registration->payment_notes) }}" placeholder="Misal: Transfer BRI / Tunai di loket / No. kwitansi" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+            </div>
+        </form>
+    @endif
 </div>
 @endsection
