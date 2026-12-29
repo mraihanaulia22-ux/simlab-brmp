@@ -16,6 +16,15 @@
                 <input type="text" name="code" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase">
             </div>
             <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Kelompok Jenis Sampel</label>
+                <select name="category" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                    <option value="">-- Umum / Semua --</option>
+                    @foreach(\App\Models\TestType::CATEGORIES as $key => $label)
+                        <option value="{{ $key }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
                 <label class="block text-xs font-medium text-slate-700 mb-1">Nama Parameter Uji</label>
                 <input type="text" name="name" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
             </div>
@@ -32,6 +41,7 @@
             <thead class="bg-slate-50 text-xs text-slate-600 border-b border-slate-200">
                 <tr>
                     <th class="px-4 py-3">Kode</th>
+                    <th class="px-4 py-3">Kelompok</th>
                     <th class="px-4 py-3">Parameter Uji</th>
                     <th class="px-4 py-3">Satuan</th>
                     <th class="px-4 py-3">Terpakai</th>
@@ -41,10 +51,13 @@
             <tbody class="divide-y divide-slate-100">
                 @foreach($testTypes as $test)
                     <tr>
-                        <td class="px-4 py-3 font-mono text-xs font-semibold">{{ $test->code }}</td>
+                        <td class="px-4 py-3 font-mono text-xs font-semibold whitespace-nowrap">{{ $test->code }}</td>
+                        <td class="px-4 py-3 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/70">{{ $test->categoryLabel() }}</span>
+                        </td>
                         <td class="px-4 py-3">{{ $test->name }}</td>
-                        <td class="px-4 py-3 text-slate-500">{{ $test->unit ?? '-' }}</td>
-                        <td class="px-4 py-3 text-slate-500">{{ $test->samples_count }} sampel</td>
+                        <td class="px-4 py-3 text-slate-500 whitespace-nowrap">{{ $test->unit ?? '-' }}</td>
+                        <td class="px-4 py-3 text-slate-500 whitespace-nowrap">{{ $test->samples_count }} sampel</td>
                         <td class="px-4 py-3 text-right">
                             <form action="{{ route('test-types.destroy', $test) }}" method="POST" class="inline" onsubmit="return confirm('Hapus jenis pengujian ini?')">
                                 @csrf @method('DELETE')

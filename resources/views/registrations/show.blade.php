@@ -30,6 +30,9 @@
     <div>
         <div class="text-xs text-slate-400">Petugas Penerima</div>
         <div class="font-medium">{{ $registration->receiver->name }}</div>
+        @if($registration->project_title)
+            <div class="text-xs text-slate-600 mt-1"><span class="font-semibold">Judul Penelitian/Proyek:</span> {{ $registration->project_title }}</div>
+        @endif
         @if($registration->notes)
             <div class="text-xs text-slate-500 mt-1">Catatan: {{ $registration->notes }}</div>
         @endif
@@ -60,7 +63,29 @@
                     <td class="px-4 py-3 font-mono text-xs font-semibold">{{ $sample->sample_code }}</td>
                     <td class="px-4 py-3 text-xs text-slate-600">{{ $sample->customer_sample_code ?: '-' }}</td>
                     <td class="px-4 py-3">{{ $sample->sampleType->name }}</td>
-                    <td class="px-4 py-3 font-medium">{{ $sample->sample_name }}</td>
+                    <td class="px-4 py-3 font-medium">
+                        <div>{{ $sample->sample_name }}</div>
+                        @php
+                            $metaParts = array_filter([
+                                $sample->weight_grams ? rtrim(rtrim(number_format($sample->weight_grams, 2, ',', '.'), '0'), ',') . ' g' : null,
+                                $sample->packaging ? 'Kemasan: ' . $sample->packaging : null,
+                                $sample->condition ? 'Kondisi: ' . $sample->condition : null,
+                            ]);
+                            $originParts = array_filter([
+                                $sample->origin_village ? 'Ds. ' . $sample->origin_village : null,
+                                $sample->origin_district ? 'Kec. ' . $sample->origin_district : null,
+                                $sample->origin_regency ? 'Kab. ' . $sample->origin_regency : null,
+                                $sample->origin_province,
+                                $sample->origin_gps ? 'GPS: ' . $sample->origin_gps : null,
+                            ]);
+                        @endphp
+                        @if(count($metaParts) > 0)
+                            <div class="text-[11px] font-normal text-slate-500 mt-0.5">{{ implode(' • ', $metaParts) }}</div>
+                        @endif
+                        @if(count($originParts) > 0)
+                            <div class="text-[11px] font-normal text-slate-400 mt-0.5">{{ implode(', ', $originParts) }}</div>
+                        @endif
+                    </td>
                     <td class="px-4 py-3">{{ $sample->quantity }} {{ $sample->unit }}</td>
                     <td class="px-4 py-3">
                         <div class="flex flex-wrap gap-1">
@@ -152,6 +177,14 @@
                 <button type="submit" class="w-full bg-[#145a3a] hover:bg-[#0f462d] text-white px-4 py-2 rounded-lg text-sm font-medium transition">
                     Simpan Pembayaran
                 </button>
+            </div>
+            <div class="md:col-span-2">
+                <label class="block text-xs font-medium text-slate-700 mb-1">Tanggal Selesai Analisis (Opsional)</label>
+                <input type="date" name="analysis_completed_at" value="{{ old('analysis_completed_at', $registration->analysis_completed_at?->format('Y-m-d')) }}" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+            </div>
+            <div class="md:col-span-2">
+                <label class="block text-xs font-medium text-slate-700 mb-1">Tanggal Penerimaan LHU (Opsional)</label>
+                <input type="date" name="lhu_received_at" value="{{ old('lhu_received_at', $registration->lhu_received_at?->format('Y-m-d')) }}" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
             </div>
             <div class="md:col-span-4">
                 <label class="block text-xs font-medium text-slate-700 mb-1">Catatan Pembayaran (Opsional)</label>

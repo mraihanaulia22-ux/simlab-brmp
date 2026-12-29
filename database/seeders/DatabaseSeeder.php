@@ -72,25 +72,9 @@ class DatabaseSeeder extends Seeder
         }
 
         // =========================================================================
-        // 3. Data Master Jenis / Parameter Pengujian
+        // 3. Data Master Jenis / Parameter Pengujian (72 Parameter FM 8.2.1 - DPA)
         // =========================================================================
-        $testTypes = [
-            ['code' => 'PH', 'name' => 'pH Tanah/Air', 'unit' => 'pH'],
-            ['code' => 'KA', 'name' => 'Kadar Air', 'unit' => '%'],
-            ['code' => 'NTOT', 'name' => 'Nitrogen Total (N-Total)', 'unit' => '%'],
-            ['code' => 'P2O5', 'name' => 'Fosfor (P2O5)', 'unit' => 'ppm'],
-            ['code' => 'K2O', 'name' => 'Kalium (K2O)', 'unit' => 'ppm'],
-            ['code' => 'CORG', 'name' => 'C-Organik', 'unit' => '%'],
-            ['code' => 'DHL', 'name' => 'Daya Hantar Listrik (DHL)', 'unit' => 'mS/cm'],
-            ['code' => 'FE', 'name' => 'Besi (Fe)', 'unit' => 'ppm'],
-        ];
-
-        foreach ($testTypes as $test) {
-            TestType::updateOrCreate(
-                ['code' => $test['code']],
-                ['name' => $test['name'], 'unit' => $test['unit'], 'is_active' => true]
-            );
-        }
+        $this->call(DpaTestTypesSeeder::class);
 
         // =========================================================================
         // 4. Contoh Data Pelanggan
@@ -123,9 +107,9 @@ class DatabaseSeeder extends Seeder
             $air = SampleType::where('code', 'A')->first();
             $pupuk = SampleType::where('code', 'P')->first();
 
-            $ph = TestType::where('code', 'PH')->first();
-            $ntot = TestType::where('code', 'NTOT')->first();
-            $dhl = TestType::where('code', 'DHL')->first();
+            $ph = TestType::where('code', 'T-05')->first();
+            $ntot = TestType::where('code', 'T-10')->first();
+            $dhl = TestType::where('code', 'A-31')->first();
 
             $year = now()->format('Y');
             $month = now()->format('m');

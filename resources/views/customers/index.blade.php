@@ -23,7 +23,7 @@
                 <th class="px-4 py-3">Instansi</th>
                 <th class="px-4 py-3">No. HP / Email</th>
                 <th class="px-4 py-3">Total Registrasi</th>
-                <th class="px-4 py-3 text-right">Aksi</th>
+                <th class="pr-3 py-3 text-center">Aksi</th>
             </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">

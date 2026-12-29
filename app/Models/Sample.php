@@ -24,6 +24,19 @@ class Sample extends Model
         'ditolak' => 'Ditolak',
     ];
 
+    public const PACKAGINGS = [
+        'Kantong Plastik',
+        'Botol',
+        'Amplop',
+        'Lainnya',
+    ];
+
+    public const CONDITIONS = [
+        'Basah',
+        'Lembab',
+        'Kering',
+    ];
+
     protected $fillable = [
         'registration_id',
         'sample_type_id',
@@ -32,6 +45,14 @@ class Sample extends Model
         'sample_name',
         'quantity',
         'unit',
+        'weight_grams',
+        'packaging',
+        'condition',
+        'origin_village',
+        'origin_district',
+        'origin_regency',
+        'origin_province',
+        'origin_gps',
         'price',
         'status',
         'verified_by',
@@ -41,6 +62,7 @@ class Sample extends Model
     {
         return [
             'price' => 'integer',
+            'weight_grams' => 'float',
         ];
     }
 

@@ -58,7 +58,7 @@ class SampleRegistrationController extends Controller
     {
         $customers = Customer::orderBy('name')->get();
         $sampleTypes = SampleType::where('is_active', true)->orderBy('name')->get();
-        $testTypes = TestType::where('is_active', true)->orderBy('name')->get();
+        $testTypes = TestType::where('is_active', true)->orderBy('sort_order')->orderBy('code')->get();
 
         return view('registrations.create', compact('customers', 'sampleTypes', 'testTypes'));
     }
@@ -89,6 +89,7 @@ class SampleRegistrationController extends Controller
             'new_customer_phone' => ['nullable', 'string', 'max:30'],
             'new_customer_address' => ['nullable', 'string'],
             'received_at' => ['required', 'date'],
+            'project_title' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string'],
             'samples' => ['required', 'array', 'min:1'],
             'samples.*.sample_type_id' => ['required', 'exists:sample_types,id'],
@@ -96,6 +97,14 @@ class SampleRegistrationController extends Controller
             'samples.*.sample_name' => ['required', 'string', 'max:255'],
             'samples.*.quantity' => ['required', 'integer', 'min:1'],
             'samples.*.unit' => ['required', 'string', 'max:30'],
+            'samples.*.weight_grams' => ['nullable', 'numeric', 'min:0'],
+            'samples.*.packaging' => ['nullable', 'string', 'max:50'],
+            'samples.*.condition' => ['nullable', 'string', 'max:50'],
+            'samples.*.origin_village' => ['nullable', 'string', 'max:100'],
+            'samples.*.origin_district' => ['nullable', 'string', 'max:100'],
+            'samples.*.origin_regency' => ['nullable', 'string', 'max:100'],
+            'samples.*.origin_province' => ['nullable', 'string', 'max:100'],
+            'samples.*.origin_gps' => ['nullable', 'string', 'max:100'],
             'samples.*.price' => ['nullable', 'integer', 'min:0'],
             'samples.*.test_types' => ['required', 'array', 'min:1'],
             'samples.*.test_types.*' => ['exists:test_types,id'],
@@ -171,6 +180,7 @@ class SampleRegistrationController extends Controller
                 'customer_id' => $customerId,
                 'received_by' => $request->user()->id,
                 'received_at' => $validated['received_at'],
+                'project_title' => $validated['project_title'] ?? null,
                 'notes' => $validated['notes'] ?? null,
                 'total_price' => $totalPrice,
                 'payment_status' => 'belum_bayar',
@@ -205,6 +215,14 @@ class SampleRegistrationController extends Controller
                     'sample_name' => $item['sample_name'],
                     'quantity' => $item['quantity'],
                     'unit' => $item['unit'],
+                    'weight_grams' => isset($item['weight_grams']) && $item['weight_grams'] !== '' ? (float) $item['weight_grams'] : null,
+                    'packaging' => $item['packaging'] ?? null,
+                    'condition' => $item['condition'] ?? null,
+                    'origin_village' => $item['origin_village'] ?? null,
+                    'origin_district' => $item['origin_district'] ?? null,
+                    'origin_regency' => $item['origin_regency'] ?? null,
+                    'origin_province' => $item['origin_province'] ?? null,
+                    'origin_gps' => $item['origin_gps'] ?? null,
                     'price' => isset($item['price']) && $item['price'] !== '' ? (int) $item['price'] : null,
                     'status' => 'menunggu_verifikasi',
                 ]);
@@ -255,6 +273,8 @@ class SampleRegistrationController extends Controller
             'payment_status' => ['required', 'in:belum_bayar,dp,lunas'],
             'paid_amount' => ['nullable', 'integer', 'min:0'],
             'paid_at' => ['nullable', 'date'],
+            'analysis_completed_at' => ['nullable', 'date'],
+            'lhu_received_at' => ['nullable', 'date'],
             'payment_notes' => ['nullable', 'string', 'max:1000'],
         ], [
             'payment_status.required' => 'Status pembayaran wajib dipilih.',
@@ -262,6 +282,8 @@ class SampleRegistrationController extends Controller
             'paid_amount.integer' => 'Nominal dibayar harus berupa angka bulat.',
             'paid_amount.min' => 'Nominal dibayar tidak boleh negatif.',
             'paid_at.date' => 'Format tanggal pembayaran tidak valid.',
+            'analysis_completed_at.date' => 'Format tanggal selesai analisis tidak valid.',
+            'lhu_received_at.date' => 'Format tanggal penerimaan LHU tidak valid.',
         ]);
 
         $paidAmount = (int) ($validated['paid_amount'] ?? 0);
@@ -277,6 +299,8 @@ class SampleRegistrationController extends Controller
             'paid_at' => $validated['payment_status'] === 'belum_bayar'
                 ? null
                 : ($validated['paid_at'] ?? now()),
+            'analysis_completed_at' => $validated['analysis_completed_at'] ?? null,
+            'lhu_received_at' => $validated['lhu_received_at'] ?? null,
             'payment_notes' => $validated['payment_notes'] ?? null,
         ]);
 

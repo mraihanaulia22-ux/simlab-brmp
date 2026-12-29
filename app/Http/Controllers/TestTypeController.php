@@ -18,7 +18,10 @@ class TestTypeController extends Controller
      */
     public function index(): View
     {
-        $testTypes = TestType::withCount('samples')->orderBy('name')->get();
+        $testTypes = TestType::withCount('samples')
+            ->orderBy('sort_order')
+            ->orderBy('code')
+            ->get();
 
         return view('test-types.index', compact('testTypes'));
     }
@@ -30,12 +33,15 @@ class TestTypeController extends Controller
     {
         $data = $request->validate([
             'code' => ['required', 'string', 'max:20', 'unique:test_types,code'],
+            'category' => ['nullable', 'in:tanah,air,pupuk,tanaman'],
             'name' => ['required', 'string', 'max:255'],
             'unit' => ['nullable', 'string', 'max:50'],
         ]);
 
         TestType::create([
             'code' => strtoupper($data['code']),
+            'category' => $data['category'] ?? null,
+            'sort_order' => (int) TestType::max('sort_order') + 1,
             'name' => $data['name'],
             'unit' => $data['unit'] ?? null,
             'is_active' => true,
@@ -51,6 +57,7 @@ class TestTypeController extends Controller
     {
         $data = $request->validate([
             'code' => ['required', 'string', 'max:20', 'unique:test_types,code,' . $testType->id],
+            'category' => ['nullable', 'in:tanah,air,pupuk,tanaman'],
             'name' => ['required', 'string', 'max:255'],
             'unit' => ['nullable', 'string', 'max:50'],
             'is_active' => ['nullable', 'boolean'],
@@ -58,6 +65,7 @@ class TestTypeController extends Controller
 
         $testType->update([
             'code' => strtoupper($data['code']),
+            'category' => $data['category'] ?? null,
             'name' => $data['name'],
             'unit' => $data['unit'] ?? null,
             'is_active' => $request->boolean('is_active'),

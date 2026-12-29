@@ -27,10 +27,13 @@ class SampleRegistration extends Model
         'received_by',
         'received_at',
         'notes',
+        'project_title',
         'total_price',
         'payment_status',
         'paid_amount',
         'paid_at',
+        'analysis_completed_at',
+        'lhu_received_at',
         'payment_notes',
     ];
 
@@ -40,6 +43,8 @@ class SampleRegistration extends Model
         return [
             'received_at' => 'datetime',
             'paid_at' => 'datetime',
+            'analysis_completed_at' => 'date',
+            'lhu_received_at' => 'date',
             'total_price' => 'integer',
             'paid_amount' => 'integer',
         ];
